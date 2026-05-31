@@ -89,6 +89,8 @@ class MainActivity : AppCompatActivity() {
         .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
         .build()
 
+    @Volatile private var cachedPlugins: Pair<String, List<BrowserPlugin>>? = null
+
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var webPermissionRequest: PermissionRequest? = null
@@ -1992,10 +1994,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cache = cachedPlugins
+        if (cache != null && cache.first == currentJson) {
+            return cache.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2064,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+        cachedPlugins = Pair(currentJson, list.map { it.copy() }.toList())
         return list
     }
 
