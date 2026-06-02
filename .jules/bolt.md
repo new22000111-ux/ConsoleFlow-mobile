@@ -1,0 +1,3 @@
+## 2024-05-18 - [Optimization] Cache parsed extensions list from SharedPreferences
+**Learning:** Parsing the Base64 JSON of Chrome extension payloads from SharedPreferences on every lookup (which occurs constantly throughout extension background processing and URL matching) incurs unnecessary CPU and memory allocation overhead. A deep-copied in-memory cache validated against the original JSON string avoids this bottleneck effectively while avoiding staleness or race conditions.
+**Action:** When repeatedly reading complex structured data from SharedPreferences, use an in-memory cache tied to the raw string content for fast validation.
