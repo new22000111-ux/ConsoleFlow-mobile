@@ -90,6 +90,9 @@ class MainActivity : AppCompatActivity() {
         .build()
 
     private var customView: View? = null
+    @Volatile
+    private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var webPermissionRequest: PermissionRequest? = null
     private var chromeStoreCompatMode = false
@@ -1992,10 +1995,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val jsonString = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == jsonString) {
+            // Bolt optimization: Cache hit, return deep copy to prevent CPU parsing overhead
+            return cached.second.map { it.copy() }.toMutableList()
+        }
+
+        // Bolt optimization: Cache miss, parse and build
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(jsonString)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2066,12 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+        } else {
+            // Bolt optimization: update cache
+            pluginsCache = Pair(jsonString, list.map { it.copy() })
+        }
         return list
     }
 
@@ -2082,7 +2098,10 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-        prefsManager.pluginsJson = arr.toString()
+        val jsonString = arr.toString()
+        prefsManager.pluginsJson = jsonString
+        // Bolt optimization: update cache on save
+        pluginsCache = Pair(jsonString, plugins.map { it.copy() })
     }
 
     private fun upsertPlugin(plugin: BrowserPlugin) {
