@@ -106,6 +106,11 @@ class MainActivity : AppCompatActivity() {
     private val pluginBackgroundRuntimeReady = ConcurrentHashMap.newKeySet<String>()
     private val pendingRuntimeMessageTargets = ConcurrentHashMap<String, WebView>()
 
+    // Performance Optimization: Cache plugins parsed from JSON to prevent memory/CPU overhead
+    // on frequent accesses (e.g., during network request interception or tab updates).
+    @Volatile
+    private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     private val HOME_URL = "file:///android_asset/home.html"
     private val ERROR_URL = "file:///android_asset/error.html"
     private val CHROME_STORE_URL = "https://chromewebstore.google.com/"
@@ -1992,10 +1997,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val rawJson = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == rawJson) {
+            // Return a deep copy to prevent external mutation from affecting the cache
+            return cached.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(rawJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2067,11 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+        } else {
+            pluginsCache = Pair(rawJson, list.map { it.copy() }.toList())
+        }
         return list
     }
 
