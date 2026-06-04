@@ -1,0 +1,3 @@
+## 2024-05-24 - SharedPreferences String Caching Pattern
+**Learning:** Parsing complex structured data (like JSON) from `SharedPreferences` on every access causes severe CPU overhead and memory allocations, especially when the data is accessed frequently (e.g., during network request interception).
+**Action:** When repeatedly reading complex structured data from `SharedPreferences`, implement an in-memory cache tied to the raw string content for fast validation. Use a single atomic reference (like `@Volatile Pair<String, List<DataType>>`) to track the original JSON string for validation alongside the parsed list to prevent race conditions and stale data. Always return a deep copy of the cached list to prevent unintended external mutations from affecting the cache.
