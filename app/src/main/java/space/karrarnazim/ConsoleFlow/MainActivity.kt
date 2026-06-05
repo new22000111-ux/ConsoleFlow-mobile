@@ -98,6 +98,11 @@ class MainActivity : AppCompatActivity() {
     private var activeTabIndex = -1
     private var nextTabId = 1
     private var activePluginPopup: PopupWindow? = null
+
+    // Performance Optimization: Cache pluginsJson parse result to prevent CPU and memory overhead
+    // from repeatedly parsing the JSON array stored in SharedPreferences.
+    // Memory constraint: Return a deep copy to prevent stale references when mutable lists are updated elsewhere.
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
     private var activeSidePanelWebView: WebView? = null
     private var activeSidePanelPluginId: String? = null
     private val pluginLastError = mutableMapOf<String, String>()
@@ -1992,10 +1997,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == currentJson) {
+            // Return a deep copy to prevent accidental mutations by callers
+            return cached.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2067,14 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+            // savePlugins will update prefsManager.pluginsJson,
+            // which requires us to refresh the cache with the new string next time.
+            pluginsCache = Pair(prefsManager.pluginsJson, list.map { it.copy() }.toList())
+        } else {
+            pluginsCache = Pair(currentJson, list.map { it.copy() }.toList())
+        }
         return list
     }
 
