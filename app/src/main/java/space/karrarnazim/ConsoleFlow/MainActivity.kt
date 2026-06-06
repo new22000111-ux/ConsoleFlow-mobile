@@ -106,6 +106,9 @@ class MainActivity : AppCompatActivity() {
     private val pluginBackgroundRuntimeReady = ConcurrentHashMap.newKeySet<String>()
     private val pendingRuntimeMessageTargets = ConcurrentHashMap<String, WebView>()
 
+    // Performance Optimization: Cache plugins JSON and parsed list to avoid expensive JSON parsing and object instantiation on every getPlugins() call.
+    @Volatile private var cachedPlugins: Pair<String, List<BrowserPlugin>>? = null
+
     private val HOME_URL = "file:///android_asset/home.html"
     private val ERROR_URL = "file:///android_asset/error.html"
     private val CHROME_STORE_URL = "https://chromewebstore.google.com/"
@@ -1992,10 +1995,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        if (cachedPlugins?.first == currentJson) {
+            // Return a deep copy to prevent mutations from affecting the cache
+            return cachedPlugins!!.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2064,11 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+        } else {
+            cachedPlugins = Pair(currentJson, list.map { it.copy() })
+        }
         return list
     }
 
@@ -2082,7 +2095,9 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-        prefsManager.pluginsJson = arr.toString()
+        val currentJson = arr.toString()
+        prefsManager.pluginsJson = currentJson
+        cachedPlugins = Pair(currentJson, plugins.map { it.copy() })
     }
 
     private fun upsertPlugin(plugin: BrowserPlugin) {
