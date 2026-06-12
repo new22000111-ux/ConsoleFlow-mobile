@@ -1991,11 +1991,19 @@ class MainActivity : AppCompatActivity() {
                 (name.startsWith("_") && name.endsWith("_") && name.length > 2)
     }
 
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val jsonStr = prefsManager.pluginsJson
+        val cache = pluginsCache
+        if (cache != null && cache.first == jsonStr) {
+            return cache.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(jsonStr)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2063,11 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+        } else {
+            pluginsCache = Pair(jsonStr, list.map { it.copy() })
+        }
         return list
     }
 
