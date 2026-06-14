@@ -78,6 +78,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnTabSwitcher: TextView
 
     private lateinit var prefsManager: PrefsManager
+    // In-memory cache for fast validation to prevent CPU overhead and memory allocations
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
     private val client = OkHttpClient.Builder().followRedirects(false).build()
     private val extensionDownloadClient = OkHttpClient.Builder()
         .followRedirects(true)
@@ -1992,10 +1994,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val rawJson = prefsManager.pluginsJson
+        val cache = pluginsCache
+        if (cache != null && cache.first == rawJson) {
+            // Return a deep copy of the cached list to avoid external modifications affecting the cache
+            return cache.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(rawJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2064,13 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+            // savePlugins will update pluginsJson, so we do not cache the old rawJson here,
+            // wait for the next getPlugins() call to cache the new JSON.
+        } else {
+            pluginsCache = Pair(rawJson, list.toList())
+        }
         return list
     }
 
