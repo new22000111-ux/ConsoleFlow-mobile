@@ -1,0 +1,3 @@
+## 2023-10-27 - [SharedPreferences In-Memory Caching Pattern]
+**Learning:** In ConsoleFlow, complex structured data like `BrowserPlugin` arrays are repeatedly parsed from SharedPreferences JSON strings (`pluginsJson`). Since they can be called frequently (e.g., iterating active plugins), re-parsing JSON each time introduces CPU overhead and memory allocations that can impact main thread performance.
+**Action:** Always implement an in-memory cache tied to the raw SharedPreferences string content (using `@Volatile Pair<String, List<DataType>>`) to skip JSON parsing on subsequent reads when the data hasn't changed. Always return deep copies (`list.map { it.copy() }`) to prevent caller mutations from corrupting the cache.
