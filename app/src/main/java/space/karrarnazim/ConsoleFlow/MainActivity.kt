@@ -100,6 +100,11 @@ class MainActivity : AppCompatActivity() {
     private var activePluginPopup: PopupWindow? = null
     private var activeSidePanelWebView: WebView? = null
     private var activeSidePanelPluginId: String? = null
+
+    // Cache for plugins parsing to avoid CPU overhead and memory allocations from repeated JSON string parsing
+    @Volatile
+    private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     private val pluginLastError = mutableMapOf<String, String>()
     private val pluginMessageCatalogs = ConcurrentHashMap<String, String>()
     private val pluginBackgroundRuntimes = ConcurrentHashMap<String, WebView>()
@@ -1992,10 +1997,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == currentJson) {
+            return cached.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2067,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+        pluginsCache = Pair(currentJson, list.map { it.copy() })
         return list
     }
 
