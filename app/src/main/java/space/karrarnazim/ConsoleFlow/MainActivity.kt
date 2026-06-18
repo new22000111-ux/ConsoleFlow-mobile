@@ -78,6 +78,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnTabSwitcher: TextView
 
     private lateinit var prefsManager: PrefsManager
+
+    @Volatile
+    private var cachedPlugins: Pair<String, List<BrowserPlugin>>? = null
     private val client = OkHttpClient.Builder().followRedirects(false).build()
     private val extensionDownloadClient = OkHttpClient.Builder()
         .followRedirects(true)
@@ -1992,10 +1995,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cache = cachedPlugins
+        if (cache != null && cache.first == currentJson) {
+            return cache.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2065,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+
+        val finalJson = prefsManager.pluginsJson
+        cachedPlugins = Pair(finalJson, list.map { it.copy() })
         return list
     }
 
