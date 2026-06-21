@@ -1991,11 +1991,24 @@ class MainActivity : AppCompatActivity() {
                 (name.startsWith("_") && name.endsWith("_") && name.length > 2)
     }
 
+    // ⚡ Bolt: Caches the parsed plugins list tied to the raw JSON string.
+    // Why: getPlugins() is called frequently by @JavascriptInterface methods. Parsing the JSON array each time causes CPU overhead and memory allocations.
+    // Impact: Avoids parsing JSON on repeated calls when the string hasn't changed.
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        pluginsCache?.let { cache ->
+            if (cache.first == currentJson) {
+                // Return deep copies to prevent external mutation of the cached list
+                return cache.second.map { it.copy() }.toMutableList()
+            }
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2069,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+        pluginsCache = Pair(currentJson, list.map { it.copy() })
         return list
     }
 

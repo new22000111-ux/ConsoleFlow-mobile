@@ -1,0 +1,3 @@
+## 2024-05-24 - SharedPreferences JSON Parsing Bottleneck
+**Learning:** Frequent accesses to `SharedPreferences` that require parsing complex structured data (like `pluginsJson` into a `JSONArray`) cause significant CPU overhead and memory allocations on the UI/JSBridge threads.
+**Action:** When repeatedly reading structured JSON strings from `SharedPreferences` that update infrequently but are read frequently, use an in-memory cache tied to the raw string content (`val currentJson = prefsManager.jsonString; if (cache.first == currentJson) return cache.second`). Make sure to use `@Volatile` if accessed across threads and return deep copies of mutable objects to prevent cache contamination.
