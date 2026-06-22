@@ -37,6 +37,10 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : AppCompatActivity() {
+
+    // Performance Optimization: Cache plugins parsing to avoid heavy CPU/memory overhead
+    // when repeatedly reading complex structured data from SharedPreferences.
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
     data class BrowserTab(
         val id: Int,
         var title: String,
@@ -1992,10 +1996,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == currentJson) {
+            return cached.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2065,12 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+            pluginsCache = Pair(prefsManager.pluginsJson, list.map { it.copy() }.toList())
+        } else {
+            pluginsCache = Pair(currentJson, list.map { it.copy() }.toList())
+        }
         return list
     }
 
@@ -2083,6 +2098,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
         prefsManager.pluginsJson = arr.toString()
+        pluginsCache = Pair(arr.toString(), plugins.map { it.copy() }.toList())
     }
 
     private fun upsertPlugin(plugin: BrowserPlugin) {
