@@ -105,6 +105,9 @@ class MainActivity : AppCompatActivity() {
     private val pluginBackgroundRuntimes = ConcurrentHashMap<String, WebView>()
     private val pluginBackgroundRuntimeReady = ConcurrentHashMap.newKeySet<String>()
     private val pendingRuntimeMessageTargets = ConcurrentHashMap<String, WebView>()
+    @Volatile
+    private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
 
     private val HOME_URL = "file:///android_asset/home.html"
     private val ERROR_URL = "file:///android_asset/error.html"
@@ -1992,10 +1995,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val jsonString = prefsManager.pluginsJson
+        val cache = pluginsCache
+        if (cache != null && cache.first == jsonString) {
+            return cache.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(jsonString)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2065,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+        pluginsCache = Pair(jsonString, list.map { it.copy() })
         return list
     }
 
