@@ -1991,11 +1991,21 @@ class MainActivity : AppCompatActivity() {
                 (name.startsWith("_") && name.endsWith("_") && name.length > 2)
     }
 
+    // ⚡ Bolt: Memory optimization - cache parsed plugins to prevent JSON parsing on every get/find call
+    @Volatile
+    private var cachedPlugins: Pair<String, List<BrowserPlugin>>? = null
+
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cache = cachedPlugins
+        if (cache != null && cache.first == currentJson) {
+            return cache.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2065,12 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+            cachedPlugins = Pair(prefsManager.pluginsJson, list.map { it.copy() })
+        } else {
+            cachedPlugins = Pair(currentJson, list.map { it.copy() })
+        }
         return list
     }
 
