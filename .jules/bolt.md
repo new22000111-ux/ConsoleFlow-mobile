@@ -1,0 +1,3 @@
+## 2024-05-24 - SharedPreferences parsing bottleneck
+**Learning:** Parsing complex structured data (like `BrowserPlugin` list) repeatedly from SharedPreferences JSON strings creates significant CPU overhead and memory allocations.
+**Action:** Use an in-memory cache tied to the raw string content for fast validation to prevent CPU overhead and memory allocations. To avoid race conditions and stale data, this cache must use a single atomic reference (e.g., `@Volatile Pair<String, List<BrowserPlugin>>`) tracking both the original JSON string for validation and the parsed list, and it must return deep copies of the list.
