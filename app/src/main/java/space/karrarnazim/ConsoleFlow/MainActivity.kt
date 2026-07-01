@@ -1991,11 +1991,20 @@ class MainActivity : AppCompatActivity() {
                 (name.startsWith("_") && name.endsWith("_") && name.length > 2)
     }
 
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
+    // ⚡ Bolt: Cache parsed plugins from SharedPreferences to avoid redundant JSON processing overhead
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == currentJson) {
+            return cached.second.map { it.copy() }.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2065,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+        else pluginsCache = Pair(currentJson, list.map { it.copy() })
         return list
     }
 
