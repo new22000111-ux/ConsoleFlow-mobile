@@ -63,6 +63,8 @@ class MainActivity : AppCompatActivity() {
         val allowReadUrl: Boolean = true
     )
 
+    @Volatile private var cachedPlugins: Pair<String, List<BrowserPlugin>>? = null
+
     private lateinit var webView: WebView
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var progressBar: ProgressBar
@@ -1992,10 +1994,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val jsonStr = prefsManager.pluginsJson
+        val cached = cachedPlugins
+        if (cached != null && cached.first == jsonStr) {
+            return cached.second.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(jsonStr)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2063,11 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+        } else {
+            cachedPlugins = Pair(jsonStr, list.toList())
+        }
         return list
     }
 
