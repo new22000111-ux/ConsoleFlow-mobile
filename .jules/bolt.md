@@ -1,0 +1,3 @@
+## 2023-10-27 - Caching SharedPreferences JSON parses
+**Learning:** Parsing large JSON strings from `SharedPreferences` repeatedly (like Chrome extension configurations via `getPlugins()`) causes unnecessary CPU overhead and memory allocations, especially when the underlying raw string is unchanged.
+**Action:** Always wrap expensive data structures parsed from `SharedPreferences` in an in-memory cache. Use a `@Volatile Pair<String, ResultType>` tracking the raw JSON string as the validation key to ensure the cache stays in sync without race conditions. Return a deep copy (e.g. `toMutableList()`) to prevent accidental external mutation.
