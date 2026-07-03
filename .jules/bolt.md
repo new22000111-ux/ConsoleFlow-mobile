@@ -1,0 +1,3 @@
+## 2024-11-20 - Cache Frequently Accessed SharedPreferences Data
+**Learning:** In Android apps, parsing complex structured data (like JSON) directly from `SharedPreferences` on every call creates significant CPU overhead and memory allocations. This is especially true for objects containing Base64 payloads or frequently read config.
+**Action:** When a method retrieves and parses JSON from SharedPreferences frequently, implement an in-memory cache tied to the raw string content. Use a `Pair` or similar structure (e.g., `@Volatile var cache: Pair<String, ParsedObject>`) to validate if the data has changed before re-parsing, and always return deep copies of the cached object to avoid unintended external mutations.
