@@ -98,6 +98,9 @@ class MainActivity : AppCompatActivity() {
     private var activeTabIndex = -1
     private var nextTabId = 1
     private var activePluginPopup: PopupWindow? = null
+
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     private var activeSidePanelWebView: WebView? = null
     private var activeSidePanelPluginId: String? = null
     private val pluginLastError = mutableMapOf<String, String>()
@@ -1992,10 +1995,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cache = pluginsCache
+        // Return a copy of the cached list if the JSON hasn't changed.
+        // This avoids expensive JSON parsing and object allocations on every call.
+        // Because BrowserPlugin uses immutable properties, a shallow copy of the list is safe.
+        if (cache != null && cache.first == currentJson) {
+            return cache.second.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2068,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+
+        // Update the cache with the new JSON string and the parsed list.
+        // We read it from prefsManager again in case savePlugins modified it via migration.
+        val finalJson = if (migratedPackages) prefsManager.pluginsJson else currentJson
+        pluginsCache = Pair(finalJson, list.toList())
+
         return list
     }
 
