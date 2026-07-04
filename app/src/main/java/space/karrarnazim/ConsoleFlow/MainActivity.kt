@@ -37,6 +37,9 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : AppCompatActivity() {
+    // Optimization: In-memory cache for parsed plugins to avoid repeated JSON parsing.
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     data class BrowserTab(
         val id: Int,
         var title: String,
@@ -1992,6 +1995,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cache = pluginsCache
+        if (cache != null && cache.first == currentJson) {
+            return cache.second.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
@@ -2056,6 +2065,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+        pluginsCache = Pair(prefsManager.pluginsJson, list.toList())
         return list
     }
 

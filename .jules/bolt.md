@@ -1,0 +1,3 @@
+## 2024-05-24 - SharedPreferences Object Parsing Overhead
+**Learning:** In Android apps, parsing complex JSON arrays/objects from `SharedPreferences` repeatedly (like `pluginsJson` in `MainActivity`) causes noticeable CPU overhead and unnecessary garbage collection on the main thread, leading to potential stuttering.
+**Action:** When a property backed by SharedPreferences requires complex parsing, use an in-memory cache tied to the raw string content for validation. Cache validation via a simple string comparison (`currentJson == cachedJson`) is virtually free compared to full parsing. Use a volatile atomic pair (`Pair<String, List<Object>>`) for thread safety and simplicity.
