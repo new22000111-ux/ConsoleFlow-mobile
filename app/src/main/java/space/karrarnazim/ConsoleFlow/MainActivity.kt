@@ -63,6 +63,10 @@ class MainActivity : AppCompatActivity() {
         val allowReadUrl: Boolean = true
     )
 
+    // Performance optimization: Cache plugins to prevent repeatedly parsing JSON, saving CPU/memory
+    @Volatile
+    private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     private lateinit var webView: WebView
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var progressBar: ProgressBar
@@ -1992,10 +1996,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val rawJson = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == rawJson) {
+            return cached.second.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(rawJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2056,6 +2066,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (migratedPackages) savePlugins(list)
+        else pluginsCache = Pair(rawJson, list.toList())
         return list
     }
 
@@ -2082,7 +2093,9 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-        prefsManager.pluginsJson = arr.toString()
+        val jsonString = arr.toString()
+        prefsManager.pluginsJson = jsonString
+        pluginsCache = Pair(jsonString, plugins.toList())
     }
 
     private fun upsertPlugin(plugin: BrowserPlugin) {
