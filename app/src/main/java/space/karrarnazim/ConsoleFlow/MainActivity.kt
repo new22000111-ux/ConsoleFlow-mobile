@@ -37,6 +37,9 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : AppCompatActivity() {
+    // Cache the parsed JSON string and list of plugins to avoid repeated JSON parsing overhead from SharedPreferences
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
+
     data class BrowserTab(
         val id: Int,
         var title: String,
@@ -1992,10 +1995,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val jsonString = prefsManager.pluginsJson
+        pluginsCache?.let { cache ->
+            if (cache.first == jsonString) return cache.second.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(jsonString)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,6 +2063,7 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
+        if (!migratedPackages) pluginsCache = Pair(jsonString, list.toList())
         if (migratedPackages) savePlugins(list)
         return list
     }
@@ -2082,7 +2091,9 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-        prefsManager.pluginsJson = arr.toString()
+        val jsonString = arr.toString()
+        prefsManager.pluginsJson = jsonString
+        pluginsCache = Pair(jsonString, plugins.toList())
     }
 
     private fun upsertPlugin(plugin: BrowserPlugin) {
