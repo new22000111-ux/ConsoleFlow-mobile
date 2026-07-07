@@ -1,0 +1,3 @@
+## 2023-10-24 - Cached SharedPreferences Data with In-Memory Atomic Reference
+**Learning:** Parsing complex structural JSON from `SharedPreferences` dynamically can lead to measurable CPU/memory overhead, particularly when properties are fetched frequently within loops or event handlers (e.g., retrieving `getPlugins()`). Relying solely on `SharedPreferences` limits performance because JSON strings require rebuilding models each time.
+**Action:** Use an in-memory cache tied to the raw string content (e.g., `@Volatile var cachedPlugins: Pair<String, List<BrowserPlugin>>`) for fast validation. Since objects like `BrowserPlugin` are largely immutable strings and booleans, using shallow copies of lists prevents reference sharing while retaining memory optimization benefits.
