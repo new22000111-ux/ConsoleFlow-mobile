@@ -95,6 +95,9 @@ class MainActivity : AppCompatActivity() {
     private var chromeStoreCompatMode = false
     private var lastChromeStorePromptUrl: String? = null
     private val browserTabs = mutableListOf<BrowserTab>()
+
+    // Performance Optimization: Cache plugins to prevent repeated SharedPreferences parsing
+    @Volatile private var pluginsCache: Pair<String, List<BrowserPlugin>>? = null
     private var activeTabIndex = -1
     private var nextTabId = 1
     private var activePluginPopup: PopupWindow? = null
@@ -976,6 +979,7 @@ class MainActivity : AppCompatActivity() {
         }
         val clear = pluginManagerButton("Clear All") {
             prefsManager.pluginsJson = "[]"
+            pluginsCache = Pair("[]", emptyList())
             clearPluginPackages()
             pluginBackgroundRuntimes.values.forEach { it.destroy() }
             pluginBackgroundRuntimes.clear()
@@ -1992,10 +1996,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getPlugins(): MutableList<BrowserPlugin> {
+        val currentJson = prefsManager.pluginsJson
+        val cached = pluginsCache
+        if (cached != null && cached.first == currentJson) {
+            return cached.second.toMutableList()
+        }
+
         val list = mutableListOf<BrowserPlugin>()
         var migratedPackages = false
         val arr = try {
-            JSONArray(prefsManager.pluginsJson)
+            JSONArray(currentJson)
         } catch (e: Exception) {
             JSONArray()
         }
@@ -2055,7 +2065,11 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-        if (migratedPackages) savePlugins(list)
+        if (migratedPackages) {
+            savePlugins(list)
+        } else {
+            pluginsCache = Pair(currentJson, list.toList())
+        }
         return list
     }
 
@@ -2082,7 +2096,9 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-        prefsManager.pluginsJson = arr.toString()
+        val newJson = arr.toString()
+        prefsManager.pluginsJson = newJson
+        pluginsCache = Pair(newJson, plugins.toList())
     }
 
     private fun upsertPlugin(plugin: BrowserPlugin) {
